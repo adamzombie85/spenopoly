@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>萬用大富翁</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     設定畫面
+     ═══════════════════════════════════════════ -->
+<div id="setup-screen" class="screen active">
+  <div class="setup-card">
+    <h1>🎲 台灣大富翁</h1>
+    <p style="text-align:center;color:var(--text-muted);margin-bottom:20px;font-size:0.9rem">遊戲設定</p>
+
+    <!-- 玩家人數 -->
+    <div class="form-group">
+      <label>玩家人數</label>
+      <select id="player-count">
+        <option value="2">2 人</option>
+        <option value="3">3 人</option>
+        <option value="4">4 人</option>
+      </select>
+    </div>
+
+    <!-- 玩家名稱/頭像 -->
+    <div class="form-group">
+      <label>玩家名稱與頭像</label>
+      <div id="players-config"></div>
+    </div>
+
+    <!-- 初始資金 -->
+    <div class="form-group">
+      <label>初始資金</label>
+      <select id="starting-money">
+        <option value="10000">$10,000</option>
+        <option value="15000" selected>$15,000（預設）</option>
+        <option value="20000">$20,000</option>
+        <option value="30000">$30,000</option>
+      </select>
+    </div>
+
+    <!-- 遊戲時間 -->
+    <div class="form-group">
+      <label>遊戲時間</label>
+      <select id="game-timed">
+        <option value="0">不計時</option>
+        <option value="30">30 分鐘</option>
+        <option value="45">45 分鐘</option>
+        <option value="60">60 分鐘</option>
+        <option value="90">90 分鐘</option>
+      </select>
+    </div>
+
+    <!-- 題庫設定 -->
+    <div class="form-group">
+      <label>題庫設定</label>
+      <div class="button-group" style="margin-bottom:10px">
+        <button class="btn btn-outline btn-sm" id="upload-xlsx-btn">📂 匯入題庫（XLSX）</button>
+        <button class="btn btn-gray btn-sm" id="download-template-btn">⬇ 下載題庫範本</button>
+      </div>
+      <div class="file-area" id="xlsx-drop-area">
+        <span id="xlsx-label">拖曳或點擊按鈕上傳 .xlsx 題庫</span>
+      </div>
+      <input type="file" id="xlsx-file-input" accept=".xlsx,.xls" class="hidden">
+
+      <!-- Google Sheets 選項 -->
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+        <input type="text" id="sheets-url" placeholder="Google Sheets 網址或 ID（公開試算表）"
+          style="flex:1;padding:8px 12px;border:1.5px solid var(--border);border-radius:10px;font-size:0.85rem">
+        <button class="btn btn-outline btn-sm" id="load-sheets-btn">載入</button>
+      </div>
+      <div id="sheets-status" style="font-size:0.8rem;margin-top:4px;color:var(--text-muted)">
+        Google Sheets 格式：題目 | 選A | 選B | 選C | 選D | 答案(0-3) | 答對效果 | 答錯效果
+      </div>
+    </div>
+
+    <!-- 操作按鈕 -->
+    <div class="setup-actions">
+      <button class="btn btn-primary btn-block" id="start-game-btn" style="font-size:1.1rem;padding:14px">
+        🚀 開始新遊戲
+      </button>
+      <button class="btn btn-outline btn-block" id="rules-btn">📖 玩法說明</button>
+      <button class="btn btn-gray btn-block" id="ai-zone-btn" style="background:linear-gradient(135deg,#6c3fc5,#3a86ff)">
+        ✨ AI 設計遊戲區
+      </button>
+    </div>
+
+    <div style="text-align:center;margin-top:16px;font-size:0.75rem;color:var(--text-muted)">
+      Made with ❤️ · Powered by Gemini
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     遊戲畫面
+     ═══════════════════════════════════════════ -->
+<div id="game-screen" class="screen">
+  <!-- 計時條 -->
+  <div id="timer-bar-wrap" class="hidden"><div id="timer-bar" style="width:100%"></div></div>
+
+  <!-- 頂部工具列 -->
+  <div id="game-topbar">
+    <button class="btn btn-outline btn-sm" id="export-btn">💾 匯出進度</button>
+    <button class="btn btn-outline btn-sm" id="import-btn-top">📂 載入進度</button>
+    <input type="file" id="import-file-input" accept=".json" class="hidden">
+    <h2 id="game-title">台灣大富翁</h2>
+    <div id="timer-display"></div>
+    <button class="btn btn-danger btn-sm" id="end-game-btn">結束遊戲</button>
+    <button class="btn btn-gray btn-sm" id="reset-game-btn">重置遊戲</button>
+  </div>
+
+  <!-- 遊戲主體 -->
+  <div id="game-body">
+    <!-- 棋盤 -->
+    <div id="board-wrap">
+      <div id="board"><!-- JS 動態生成 --></div>
+    </div>
+
+    <!-- 玩家面板 -->
+    <div id="players-panel"><!-- JS 動態生成 --></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     對話框們
+     ═══════════════════════════════════════════ -->
+
+<!-- 購買地產 -->
+<div class="modal-overlay hidden" id="buy-modal-overlay-wrap">
+  <div class="modal" id="buy-modal">
+    <h3 id="buy-modal-title">地名</h3>
+    <div class="modal-price" id="buy-modal-price">價格：$---</div>
+    <div class="modal-desc" id="buy-modal-desc"></div>
+    <div class="modal-actions">
+      <button class="btn btn-success" id="buy-confirm-btn">🏠 購買</button>
+      <button class="btn btn-outline" id="buy-cancel-btn">放棄</button>
+    </div>
+  </div>
+</div>
+
+<!-- 資訊提示 -->
+<div class="modal-overlay hidden" id="info-modal-overlay">
+  <div class="modal" style="text-align:center">
+    <h3 id="info-modal-title"></h3>
+    <div class="modal-desc" id="info-modal-desc"></div>
+    <button class="btn btn-primary" id="info-modal-close">確定</button>
+  </div>
+</div>
+
+<!-- 題目問答 -->
+<div class="modal-overlay hidden" id="question-modal-overlay">
+  <div class="modal">
+    <h3 id="q-modal-title">🎯 機會題目</h3>
+    <div class="question-text" id="q-text"></div>
+    <div class="answer-options" id="q-options"></div>
+    <div class="result-banner hidden" id="q-result"></div>
+    <button class="btn btn-primary btn-block hidden" id="q-close-btn">繼續遊戲</button>
+  </div>
+</div>
+
+<!-- 遊戲結束 -->
+<div class="modal-overlay hidden" id="gameover-overlay">
+  <div class="modal" id="gameover-modal" style="text-align:center">
+    <h3>🎉 遊戲結束！</h3>
+    <span class="winner-emoji" id="winner-emoji">🏆</span>
+    <div class="winner-name" id="winner-name"></div>
+    <div class="winner-money" id="winner-money"></div>
+    <div class="rankings" style="text-align:left;margin-bottom:20px">
+      <h4 style="margin-bottom:8px">最終排名</h4>
+      <ul id="gameover-rankings" style="list-style:none"></ul>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button class="btn btn-primary" onclick="location.reload()">🔄 再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<!-- AI 設計遊戲區 -->
+<div class="modal-overlay hidden" id="ai-modal-overlay">
+  <div class="modal" style="max-width:560px">
+    <h3>✨ AI 設計遊戲區</h3>
+
+    <!-- API Key -->
+    <div class="api-key-row" style="margin-top:14px">
+      <input type="password" id="ai-api-key" placeholder="貼上你的 Gemini API Key...">
+      <a href="https://aistudio.google.com/app/apikey" target="_blank" class="btn btn-outline btn-sm">取得 Key</a>
+    </div>
+
+    <!-- AI Model -->
+    <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:14px">
+      模型：Gemini 1.5 Flash（免費版每分鐘15次）
+    </div>
+
+    <!-- Tabs -->
+    <div class="ai-tabs">
+      <div class="ai-tab active" data-panel="ai-panel-board">🗺 AI 地圖設計</div>
+      <div class="ai-tab" data-panel="ai-panel-questions">📝 AI 題庫生成</div>
+    </div>
+
+    <!-- 地圖設計 -->
+    <div class="ai-tab-panel active" id="ai-panel-board">
+      <label style="font-size:0.85rem;font-weight:600;color:var(--text-muted)">請輸入遊戲地圖的主題：</label>
+      <textarea id="ai-board-theme" placeholder="例如：任天堂遊戲、台灣美食、太空探險、世界七大洲…"></textarea>
+      <button class="btn btn-primary" id="ai-gen-board-btn">🗺 生成地圖</button>
+      <div id="ai-board-result" style="margin-top:10px;font-size:0.85rem;min-height:24px"></div>
+    </div>
+
+    <!-- 題庫生成 -->
+    <div class="ai-tab-panel" id="ai-panel-questions">
+      <label style="font-size:0.85rem;font-weight:600;color:var(--text-muted)">請輸入題庫需求（主題、題數、標籤）：</label>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <input type="text" id="ai-q-topic" placeholder="主題（如：台灣歷史）"
+          style="flex:2;padding:8px;border:1.5px solid var(--border);border-radius:8px">
+        <input type="number" id="ai-q-count" value="10" min="5" max="30"
+          style="flex:1;padding:8px;border:1.5px solid var(--border);border-radius:8px">
+        <span style="display:flex;align-items:center;font-size:0.85rem;color:var(--text-muted)">題</span>
+      </div>
+      <textarea id="ai-q-tags" placeholder="標籤/重點（如：清朝、日治時期、光復）"></textarea>
+      <button class="btn btn-primary" id="ai-gen-questions-btn">📝 生成題庫</button>
+      <div id="ai-q-result" style="margin-top:10px;font-size:0.85rem;min-height:24px"></div>
+    </div>
+
+    <div style="margin-top:20px;text-align:right">
+      <button class="btn btn-gray" id="ai-cancel-btn">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- 玩法說明 -->
+<div class="modal-overlay hidden" id="rules-modal-overlay">
+  <div class="modal" style="max-width:520px">
+    <h3>📖 玩法說明</h3>
+    <div class="rules-content">
+      <h4>🎯 遊戲目標</h4>
+      <p>讓對手破產，成為最後存活的玩家。若設有時間限制，時間到時資產最多的玩家獲勝。</p>
+
+      <h4>🎲 基本流程</h4>
+      <p>每回合擲兩顆骰子，移動對應格數。依落點格子執行對應動作。結束回合後換下一位玩家。</p>
+
+      <h4>🏠 地產</h4>
+      <p>落在無人地產可選擇購買。若地產已有人擁有，需付租金給地主。同色地產全部擁有時，租金加倍。</p>
+
+      <h4>🚄 交通</h4>
+      <p>每擁有一條交通線，過路費依序為 $250/$500/$750/$1000。</p>
+
+      <h4>🔒 監獄</h4>
+      <p>落在「前往監獄」、或連續擲三次雙骰，直接進監獄。在監獄中：擲出雙骰可免費出獄；或服滿3回合後支付 $500 出獄。</p>
+
+      <h4>🎯 機會/命運（有題庫時）</h4>
+      <p>落在機會/命運格子時抽取題目作答。答對獲得獎勵，答錯受到懲罰（依題庫設定）。</p>
+
+      <h4>🅿️ 免費停車</h4>
+      <p>停在此處無需付費。若有稅金累積在此，全部歸入停車玩家。</p>
+
+      <h4>💸 破產</h4>
+      <p>無法支付費用時破產退出遊戲，所持地產全部釋出。</p>
+
+      <h4>📊 Google Sheets 題庫格式</h4>
+      <p>A欄：題目 ｜ B-E欄：選項A-D ｜ F欄：正確答案（0=A,1=B,2=C,3=D）｜ G欄：答對效果 ｜ H欄：答錯效果</p>
+      <p>效果範例：<code>+1000</code>（收錢）、<code>-500</code>（罰款）、<code>前進3格</code>、<code>去監獄</code></p>
+    </div>
+    <div style="margin-top:16px;text-align:right">
+      <button class="btn btn-primary" id="rules-close-btn">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     Scripts
+     ═══════════════════════════════════════════ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/game.js"></script>
+<script src="js/setup.js"></script>
+<script>
+  // 啟動
+  document.addEventListener('DOMContentLoaded', initSetup);
+</script>
+</body>
+</html>
